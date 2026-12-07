@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s), st=$('#stage');
 const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 let timers=[];
-const clr=()=>{timers.forEach(t=>{clearInterval(t);clearTimeout(t)});timers=[]};
+const clr=()=>{timers.forEach(t=>{if(t&&t.__k)document.removeEventListener('keydown',t.__k);else{clearInterval(t);clearTimeout(t)}});timers=[]};
 const T=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t};
 const I=(f,ms)=>{const t=setInterval(f,ms);timers.push(t);return t};
 const fmt=n=>n.toFixed(1);
@@ -122,13 +122,32 @@ const POOL=[
     for(let i=0;i<n*n;i++){const x=document.createElement('button');x.textContent=i===odd?b:a;x.style.fontSize='1.1rem';x.style.borderRadius='8px';x.onclick=()=>{if(i===odd){pop();r++;if(r>=5)c.done();else round()}else c.fail('Esse não era.')};$('#g').appendChild(x)}
     countdown(9,$('#t'),()=>c.fail('Acabou o tempo.'))};round();
 }},
-{ico:'⚖️',t:'Equilíbrio',d:'Mantém a bola em cima da tábua durante <b>12 segundos</b>. Toca nos lados ← → para inclinar.',run(c){
-  st.innerHTML=`<div class="stat"><span id="c">0.0</span>/12 s</div><div class="plank"><div class="bd" id="bd"><div class="ball" id="bl"></div></div></div><div class="cwrap"><button id="L" class="sec">← esquerda</button><button id="R" class="sec">direita →</button></div>`;
-  let a=0,av=0,bx=0,bv=0,t=0;const bd=$('#bd'),bl=$('#bl');
-  const push=d=>{av+=d*.9;tone(300+d*60,.05,'sine',.08)};$('#L').onpointerdown=()=>push(-1);$('#R').onpointerdown=()=>push(1);
-  I(()=>{t+=.016;av+=(Math.random()-.5)*.14+Math.sin(t*1.3)*.012;av*=.985;a+=av*.5;bv+=Math.sin(a*Math.PI/180)*.0012*60+(Math.random()-.5)*.002;bx+=bv;bv*=.995;
-    bd.style.transform=`rotate(${a}deg)`;bl.style.left=`calc(50% + ${bx*100}px)`;$('#c').textContent=fmt(t);
-    if(Math.abs(bx)>1.9||Math.abs(a)>40){c.fail('A bola caiu.')}if(t>=12)c.done()},16);
+{ico:'🐍',t:'Cobra',d:'Come <b>8 maçãs</b> 🍎 sem bater nas paredes nem em ti. Usa as setas (ou desliza o dedo).',run(c){
+  const N=13,S=22;st.innerHTML=`<div class="stat"><span id="c">0</span>/8</div><canvas id="cv" width="${N*S}" height="${N*S}" style="background:#eef0fb;border-radius:14px;max-width:100%;touch-action:none"></canvas><div class="cwrap" style="max-width:240px;margin:12px auto 0;grid-template-columns:repeat(3,1fr)"><span></span><button class="sec" data-d="0,-1">▲</button><span></span><button class="sec" data-d="-1,0">◀</button><button class="sec" data-d="0,1">▼</button><button class="sec" data-d="1,0">▶</button></div>`;
+  const cv=$('#cv'),x=cv.getContext('2d');let sn=[[6,6],[5,6],[4,6]],d=[1,0],nd=[1,0],ap=null,n=0;
+  const place=()=>{do{ap=[rnd(0,N-1),rnd(0,N-1)]}while(sn.some(p=>p[0]===ap[0]&&p[1]===ap[1]))};place();
+  const set=v=>{if(v[0]!==-d[0]||v[1]!==-d[1])nd=v};
+  document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=()=>set(b.dataset.d.split(',').map(Number)));
+  const key=e=>{const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(m){e.preventDefault();set(m)}};document.addEventListener('keydown',key);timers.push({__k:key});
+  let sx,sy;cv.ontouchstart=e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY};cv.ontouchend=e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>Math.abs(dy))set([Math.sign(dx),0]);else set([0,Math.sign(dy)])};
+  const draw=()=>{x.clearRect(0,0,N*S,N*S);x.font=S-3+'px serif';x.fillText('🍎',ap[0]*S,ap[1]*S+S-4);sn.forEach((p,i)=>{x.fillStyle=i?'#2fd1a5':'#14a37a';x.beginPath();x.roundRect(p[0]*S+1,p[1]*S+1,S-2,S-2,6);x.fill()})};
+  I(()=>{d=nd;const h=[sn[0][0]+d[0],sn[0][1]+d[1]];if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||sn.some(p=>p[0]===h[0]&&p[1]===h[1])){document.removeEventListener('keydown',key);c.fail('Bateste.');return}
+    sn.unshift(h);if(h[0]===ap[0]&&h[1]===ap[1]){n++;$('#c').textContent=n;pop();if(n>=8){document.removeEventListener('keydown',key);c.done();return}place()}else sn.pop();draw()},150);draw();
+}},
+{ico:'🔤',t:'Anagramas',d:'As letras estão baralhadas. Descobre <b>4 palavras</b> em 70 segundos.',run(c){
+  const W=['janela','chocolate','borboleta','computador','telemovel','elefante','biblioteca','amizade','paisagem','guitarra','montanha','sorvete'];
+  const ws=shuf(W).slice(0,4);let k=0;const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const sc=w=>{let r;do{r=shuf(w.split('')).join('')}while(r===w);return r.toUpperCase().split('').join(' ')};
+  st.innerHTML=`<div class="stat"><span id="t">70.0</span>s · <span id="c">1</span>/4</div><div class="word" id="w" style="font-size:1.9rem;letter-spacing:.05em"></div><input type="text" id="i" autocomplete="off" autocapitalize="off" spellcheck="false"><div style="height:12px"></div><button id="b">Confirmar</button>`;
+  const set=()=>{$('#w').textContent=sc(ws[k]);$('#i').value='';$('#i').focus()};set();
+  const go=()=>{if(norm($('#i').value)===ws[k]){ok();k++;if(k>=4){c.done();return}$('#c').textContent=k+1;set()}else{bad();$('#i').style.borderColor='var(--bad)'}};
+  $('#b').onclick=go;$('#i').onkeydown=e=>{if(e.key==='Enter')go()};countdown(70,$('#t'),()=>c.fail('Acabou o tempo.'));
+}},
+{ico:'🎯',t:'Alvo',d:'Acerta no alvo <b>12 vezes</b> em 25 segundos. Ele encolhe e salta. Falhar custa um ponto.',run(c){
+  let n=0;st.innerHTML=`<div class="stat"><span id="c">0</span>/12 · <span id="t">25.0</span>s</div><div class="arena" id="A"></div>`;const A=$('#A');let tg;
+  const mk=()=>{if(tg)tg.remove();const sz=Math.max(26,70-n*4);tg=document.createElement('button');tg.className='dot';tg.style.cssText=`width:${sz}px;height:${sz}px;background:radial-gradient(circle,#ff5b6e 0 25%,#fff 25% 50%,#ff5b6e 50% 75%,#fff 75%);box-shadow:0 0 0 2px #ff5b6e;left:${rnd(2,Math.max(3,A.clientWidth-sz-2))}px;top:${rnd(2,A.clientHeight-sz-2)}px`;
+    tg.onpointerdown=e=>{e.preventDefault();e.stopPropagation();pop();n++;$('#c').textContent=n;if(n>=12){c.done();return}mk()};A.appendChild(tg)};
+  A.onpointerdown=()=>{bad();n=Math.max(0,n-1);$('#c').textContent=n};mk();I(mk,Math.max(700,1200-n*40));countdown(25,$('#t'),()=>c.fail('Acabou o tempo.'));
 }},
 {ico:'🎹',t:'Piano',d:'Toca só nas teclas <b>pretas</b>, de baixo para cima. 25 teclas. Vai acelerando.',run(c){
   st.innerHTML=`<div class="stat"><span id="c">0</span>/25</div><div class="piano" id="P"></div>`;

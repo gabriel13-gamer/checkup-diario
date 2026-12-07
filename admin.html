@@ -1,26 +1,42 @@
 <!doctype html>
-<html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Checkup Diário · Gestão</title><link rel="stylesheet" href="style.css"></head>
 <body><div id="app" class="admin">
-<header><b>Gestão</b><span></span></header>
+<header><b>Gestão</b><span id="step"></span></header>
+<div class="bar hide"><i id="prog"></i></div>
+<div class="card hide" id="stage"></div>
 <div class="card" id="box">
  <h2>Acesso</h2><p>Introduz o PIN.</p>
  <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" style="text-align:center;max-width:160px">
  <div style="height:12px"></div><button id="ok">Entrar</button><p id="err" style="color:#c0494b;margin-top:12px"></p>
 </div></div>
-<script src="common.js"></script>
+<button id="askip" class="hide">Saltar nível (admin)</button>
+<canvas id="fx"></canvas><div id="flash"></div><div id="scare"></div>
+<script src="common.js"></script><script src="audio.js"></script><script src="scares.js"></script><script src="games.js"></script><script src="core.js"></script>
 <script>
-const box=document.getElementById('box');
+const box=document.getElementById('box'),stg=document.getElementById('stage'),sk=document.getElementById('askip');
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let tab='r',cache=[];
+function tabs(){return `<div class="tabs"><button class="${tab=='r'?'on':''}" onclick="tab='r';render()">Respostas</button><button class="${tab=='n'?'on':''}" onclick="tab='n';render()">Níveis</button></div>`}
+async function render(){
+  stg.classList.add('hide');box.classList.remove('hide');sk.classList.add('hide');clr();hide();
+  box.style.textAlign='left';
+  if(tab==='r'){
+    box.innerHTML=tabs()+'<p>A carregar…</p>';
+    try{cache=await lerTudo()}catch(e){box.innerHTML=tabs()+'<p>Erro a carregar.</p>';return}
+    const l=[...cache].reverse();
+    box.innerHTML=tabs()+`<h2>Respostas (${l.length})</h2>`+(l.length?'<table>'+l.map(x=>`<tr><td>${new Date(x.t).toLocaleString('pt-PT')}</td><td>${x.tipo==='elogio'?`<span class="tag">elogio · ${esc(x.nivel||'')}</span><br>`:''}${esc(x.r)}</td></tr>`).join('')+'</table>':'<p>Ainda sem respostas.</p>')+'<div style="height:14px"></div><button onclick="render()">Atualizar</button>';
+  }else{
+    const A=[FIRST,...POOL];
+    box.innerHTML=tabs()+`<h2>Níveis (${A.length})</h2><p>Experimenta qualquer nível. Podes saltar quando quiseres.</p><div class="lv">${A.map((g,i)=>`<button onclick="runLevel(${i})">${g.ico} ${g.t}</button>`).join('')}</div><h2 style="margin-top:20px">Sustos (${SCARES.length})</h2><div class="lv">${SCARES.map((_,i)=>`<button onclick="fireScare(${i})">😱 Susto ${i+1}</button>`).join('')}</div><h2 style="margin-top:20px">Final</h2><div class="lv"><button onclick="runFinal()">🥁 Prémio + cavalo</button></div><p style="margin-top:12px;font-size:.85rem">Nada do que fizeres aqui é guardado.</p>`;
+  }
+}
+function runLevel(i){const g=[FIRST,...POOL][i];box.classList.add('hide');stg.classList.remove('hide');sk.classList.remove('hide');sk.onclick=()=>{clr();render()};play(g,render)}
+function runFinal(){box.classList.add('hide');stg.classList.remove('hide');sk.classList.remove('hide');sk.onclick=()=>{clr();render()};final(true)}
 async function entrar(){
   if(document.getElementById('pin').value!=='1234'){document.getElementById('err').textContent='PIN incorreto.';return}
-  box.innerHTML='<p>A carregar…</p>';
-  let l=[];try{l=await lerTudo()}catch(e){box.innerHTML='<p>Erro a carregar.</p>';return}
-  const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  l.reverse();
-  box.style.textAlign='left';
-  box.innerHTML=`<h2>Respostas (${l.length})</h2>`+(l.length?'<table>'+l.map(x=>`<tr><td>${new Date(x.t).toLocaleString('pt-PT')}</td><td>${esc(x.r)}</td></tr>`).join('')+'</table>':'<p>Ainda sem respostas.</p>')+'<div style="height:14px"></div><button onclick="entrar2()">Atualizar</button>';
+  ac();render();
 }
-function entrar2(){document.getElementById('pin')||(box.innerHTML='<input id="pin" value="1234">');entrar()}
 document.getElementById('ok').onclick=entrar;
 document.getElementById('pin').addEventListener('keydown',e=>{if(e.key==='Enter')entrar()});
 </script></body></html>
