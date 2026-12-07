@@ -5,7 +5,7 @@ function confetti(){FX.width=innerWidth;FX.height=innerHeight;const P=[...Array(
 function intro(g,go){st.innerHTML=`<div class="ico">${g.ico}</div><h2>${g.t}</h2><p>${g.d}</p><button id="go">${g.noStart?'Continuar':'Começar'}</button>`;$('#go').onclick=()=>{ac();pop();go()}}
 const normTxt=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 const usedElogios=()=>JSON.parse(localStorage.getItem('elogios')||'[]');
-function elogio(g,after){
+function elogio(g,after){hideSkip();
   st.innerHTML=`<div class="ico">😁</div><h2>Diz uma coisa boa de mim:</h2><p>Para saltares este nível.</p><textarea id="ans" rows="3" placeholder="Escreve aqui…"></textarea><p id="em" style="color:var(--bad);margin:10px 0 0;min-height:1.4em"></p><button id="cs">Enviar</button>`;
   $('#ans').focus();
   $('#cs').onclick=async()=>{const v=$('#ans').value.trim(),n=normTxt(v),u=usedElogios();
@@ -14,13 +14,15 @@ function elogio(g,after){
     $('#cs').disabled=true;$('#cs').textContent='A enviar…';u.push(n);localStorage.setItem('elogios',JSON.stringify(u));
     await guardar(v,{tipo:'elogio',nivel:g.t});ok();after()}
 }
-function play(g,after){
-  g._f=0;
+const hideSkip=()=>{const b=document.getElementById('skipb');if(b)b.classList.add('hide')};
+function play(g,after0){
+  const after=()=>{hideSkip();after0()};g._f=0;
+  const sb=document.getElementById('skipb');if(sb){sb.classList.remove('hide');sb.onclick=()=>{clr();ac();pop();elogio(g,after)}}
   const start=()=>{clr();const c={done(){clr();ok();confetti();T(after,700)},fail(m){clr();bad();g._f++;
     st.innerHTML=`<div class="ico">😬</div><h2>Ups</h2><p>${m}</p><button id="rt">Tentar outra vez</button>${g._f>=5?'<div style="height:10px"></div><button id="sk" class="sec">Skip</button>':''}`;
     $('#rt').onclick=()=>{ac();pop();start()};const sk=$('#sk');if(sk)sk.onclick=()=>{ac();pop();elogio(g,after)}}};g.run(c)};
   intro(g,start)}
-function final(test){setProg(100,'Concluído');
+function final(test){hideSkip();setProg(100,'Concluído');
   st.innerHTML=`<h1>Parabéns...</h1><p>O teu prémio é...</p><div class="prize" id="pz"></div>`;
   ac();for(let i=0;i<64;i++){noise(.06,.1+i*.007,i*.075,['highpass',1200])}tone(80,4.8,'sine',.3,0,50);
   T(()=>{fanfare();confetti();$('#pz').textContent='🥁';
